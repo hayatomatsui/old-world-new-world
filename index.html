@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>螺旋構造：衰退と回復のパターン</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@300;500;700;900&family=Shippori+Mincho:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0a0a0f;
+  --surface: #12121a;
+  --surface-alt: #1a1a28;
+  --text: #e8e4dc;
+  --text-dim: #8a8680;
+  --accent-gold: #c9a84c;
+  --accent-copper: #b87333;
+  --decay-red: #8b3a3a;
+  --recover-blue: #3a5f8b;
+  --line: #2a2a3a;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Shippori Mincho', serif;
+  line-height: 1.8;
+  overflow-x: hidden;
+}
+
+.header {
+  text-align: center;
+  padding: 80px 20px 40px;
+  position: relative;
+}
+
+.header::after {
+  content: '';
+  display: block;
+  width: 60px;
+  height: 1px;
+  background: var(--accent-gold);
+  margin: 30px auto 0;
+}
+
+.header h1 {
+  font-family: 'Noto Serif JP', serif;
+  font-weight: 900;
+  font-size: clamp(1.8rem, 4vw, 3rem);
+  letter-spacing: 0.15em;
+  color: var(--accent-gold);
+  margin-bottom: 12px;
+}
+
+.header .subtitle {
+  font-size: 0.95rem;
+  color: var(--text-dim);
+  letter-spacing: 0.1em;
+}
+
+/* ===== Spiral Diagram Section ===== */
+.spiral-section {
+  max-width: 1100px;
+  margin: 60px auto;
+  padding: 0 20px;
+}
+
+.spiral-section h2 {
+  font-family: 'Noto Serif JP', serif;
+  font-weight: 700;
+  font-size: 1.4rem;
+  color: var(--accent-gold);
+  text-align: center;
+  margin-bottom: 40px;
+  letter-spacing: 0.1em;
+}
+
+/* ===== Timeline ===== */
+.timeline {
+  position: relative;
+  max-width: 900px;
+  margin: 0 auto;
+}
+
+.timeline::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: linear-gradient(to bottom, transparent, var(--accent-gold) 5%, var(--accent-gold) 95%, transparent);
+  transform: translateX(-50%);
+}
+
+.era-block {
+  display: grid;
+  grid-template-columns: 1fr 60px 1fr;
+  align-items: start;
+  margin-bottom: 10px;
+  position: relative;
+  opacity: 0;
+  animation: fadeSlideIn 0.6s ease forwards;
+}
+
+.era-block:nth-child(1) { animation-delay: 0.1s; }
+.era-block:nth-child(2) { animation-delay: 0.2s; }
+.era-block:nth-child(3) { animation-delay: 0.3s; }
+.era-block:nth-child(4) { animation-delay: 0.4s; }
+.era-block:nth-child(5) { animation-delay: 0.5s; }
+.era-block:nth-child(6) { animation-delay: 0.6s; }
+.era-block:nth-child(7) { animation-delay: 0.7s; }
+
+@keyframes fadeSlideIn {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.era-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding-top: 14px;
+  position: relative;
+  z-index: 2;
+}
+
+.era-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--accent-gold);
+  border: 2px solid var(--bg);
+  box-shadow: 0 0 12px rgba(201, 168, 76, 0.4);
+}
+
+.decay-card, .recover-card {
+  padding: 18px 22px;
+  border-radius: 6px;
+  position: relative;
+  margin: 6px 0;
+}
+
+.decay-card {
+  background: linear-gradient(135deg, rgba(139, 58, 58, 0.15), rgba(139, 58, 58, 0.05));
+  border: 1px solid rgba(139, 58, 58, 0.3);
+  text-align: right;
+}
+
+.recover-card {
+  background: linear-gradient(135deg, rgba(58, 95, 139, 0.05), rgba(58, 95, 139, 0.15));
+  border: 1px solid rgba(58, 95, 139, 0.3);
+  text-align: left;
+}
+
+.card-label {
+  font-size: 0.7rem;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  margin-bottom: 6px;
+  font-weight: 700;
+}
+
+.decay-card .card-label { color: var(--decay-red); }
+.recover-card .card-label { color: var(--recover-blue); }
+
+.card-era-name {
+  font-family: 'Noto Serif JP', serif;
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: var(--accent-gold);
+  margin-bottom: 6px;
+}
+
+.card-content {
+  font-size: 0.82rem;
+  color: var(--text-dim);
+  line-height: 1.7;
+}
+
+/* ===== Arrow connections (CSS only) ===== */
+.recover-card::before {
+  content: '↻';
+  position: absolute;
+  top: 8px;
+  left: -18px;
+  color: rgba(58, 95, 139, 0.5);
+  font-size: 1rem;
+}
+
+.decay-card::before {
+  content: '↓';
+  position: absolute;
+  top: 8px;
+  right: -18px;
+  color: rgba(139, 58, 58, 0.5);
+  font-size: 1rem;
+}
+
+/* ===== Pattern Summary Table ===== */
+.pattern-section {
+  max-width: 1000px;
+  margin: 80px auto;
+  padding: 0 20px;
+}
+
+.pattern-section h2 {
+  font-family: 'Noto Serif JP', serif;
+  font-weight: 700;
+  font-size: 1.4rem;
+  color: var(--accent-gold);
+  text-align: center;
+  margin-bottom: 40px;
+  letter-spacing: 0.1em;
+}
+
+.pattern-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 750px;
+}
+
+thead th {
+  font-family: 'Noto Serif JP', serif;
+  font-weight: 700;
+  font-size: 0.8rem;
+  letter-spacing: 0.1em;
+  padding: 16px 14px;
+  text-align: left;
+  border-bottom: 2px solid var(--accent-gold);
+  color: var(--accent-gold);
+  background: var(--surface-alt);
+  white-space: nowrap;
+}
+
+thead th:first-child {
+  border-radius: 8px 0 0 0;
+}
+thead th:last-child {
+  border-radius: 0 8px 0 0;
+}
+
+thead th.col-decay { color: #c26a6a; }
+thead th.col-recover { color: #6a9ac2; }
+
+tbody td {
+  padding: 14px;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.82rem;
+  vertical-align: top;
+  line-height: 1.7;
+}
+
+tbody tr:last-child td { border-bottom: none; }
+
+tbody tr:hover {
+  background: rgba(201, 168, 76, 0.03);
+}
+
+td.era-name-cell {
+  font-family: 'Noto Serif JP', serif;
+  font-weight: 700;
+  font-size: 0.85rem;
+  color: var(--accent-gold);
+  white-space: nowrap;
+  min-width: 110px;
+}
+
+td.decay-cell { color: #c09090; }
+td.recover-cell { color: #90a8c0; }
+td.mode-cell {
+  text-align: center;
+  font-weight: 700;
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+}
+
+.mode-concentrate {
+  color: var(--decay-red);
+  background: rgba(139, 58, 58, 0.1);
+  border-radius: 4px;
+  padding: 4px 8px;
+  display: inline-block;
+}
+
+.mode-distribute {
+  color: var(--recover-blue);
+  background: rgba(58, 95, 139, 0.1);
+  border-radius: 4px;
+  padding: 4px 8px;
+  display: inline-block;
+}
+
+/* ===== Oscillation Diagram ===== */
+.oscillation-section {
+  max-width: 900px;
+  margin: 80px auto;
+  padding: 0 20px;
+}
+
+.oscillation-section h2 {
+  font-family: 'Noto Serif JP', serif;
+  font-weight: 700;
+  font-size: 1.4rem;
+  color: var(--accent-gold);
+  text-align: center;
+  margin-bottom: 40px;
+  letter-spacing: 0.1em;
+}
+
+.oscillation-chart {
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  position: relative;
+  min-height: 320px;
+  margin-bottom: 20px;
+}
+
+.osc-axis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 10px 0;
+  width: 80px;
+  flex-shrink: 0;
+}
+
+.osc-axis-label {
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-align: right;
+  padding-right: 12px;
+}
+
+.osc-axis-label.top { color: var(--recover-blue); }
+.osc-axis-label.bottom { color: var(--decay-red); }
+.osc-axis-label.mid { color: var(--text-dim); font-size: 0.6rem; }
+
+.osc-body {
+  flex: 1;
+  position: relative;
+  border-left: 1px solid var(--line);
+}
+
+.osc-body::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  background: var(--line);
+}
+
+.osc-wave {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+}
+
+.osc-point {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  cursor: default;
+}
+
+.osc-point-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin: 0 auto 4px;
+}
+
+.osc-point-dot.distribute {
+  background: var(--recover-blue);
+  box-shadow: 0 0 8px rgba(58, 95, 139, 0.5);
+}
+
+.osc-point-dot.concentrate {
+  background: var(--decay-red);
+  box-shadow: 0 0 8px rgba(139, 58, 58, 0.5);
+}
+
+.osc-point-label {
+  font-size: 0.6rem;
+  color: var(--text-dim);
+  white-space: nowrap;
+  letter-spacing: 0.05em;
+}
+
+/* SVG wave line */
+.wave-svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* ===== Insight Section ===== */
+.insight-section {
+  max-width: 700px;
+  margin: 60px auto 100px;
+  padding: 40px 30px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  position: relative;
+}
+
+.insight-section::before {
+  content: '要';
+  position: absolute;
+  top: -14px;
+  left: 30px;
+  background: var(--accent-gold);
+  color: var(--bg);
+  font-family: 'Noto Serif JP', serif;
+  font-weight: 900;
+  font-size: 0.75rem;
+  padding: 4px 12px;
+  border-radius: 3px;
+  letter-spacing: 0.1em;
+}
+
+.insight-section p {
+  font-size: 0.92rem;
+  line-height: 2;
+  margin-bottom: 16px;
+  color: var(--text);
+}
+
+.insight-section p:last-child { margin-bottom: 0; }
+
+.insight-section strong {
+  color: var(--accent-gold);
+  font-weight: 700;
+}
+
+/* ===== Responsive ===== */
+@media (max-width: 768px) {
+  .timeline::before { left: 20px; }
+  
+  .era-block {
+    grid-template-columns: 40px 1fr;
+    grid-template-rows: auto auto;
+    gap: 0;
+  }
+  
+  .era-center {
+    grid-row: 1 / 3;
+    padding-top: 18px;
+  }
+
+  .decay-card, .recover-card {
+    text-align: left;
+    margin: 4px 0;
+  }
+
+  .decay-card::before { right: auto; left: -14px; }
+
+  .osc-axis { width: 50px; }
+  .osc-axis-label { font-size: 0.6rem; padding-right: 6px; }
+  .osc-point-label { font-size: 0.5rem; }
+  
+  thead th, tbody td { padding: 10px 8px; font-size: 0.75rem; }
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>螺旋構造</h1>
+  <div class="subtitle">テトラッド分析 ── 衰退と回復のパターン</div>
+</div>
+
+<!-- ===== Timeline ===== -->
+<div class="spiral-section">
+  <h2>一つ前を衰退させ、二つ前を回復する</h2>
+  <div class="timeline">
+
+    <div class="era-block">
+      <div class="decay-card">
+        <div class="card-label">衰退 ↓</div>
+        <div class="card-content">個人の記憶力への依存<br>覚えている者が偉い社会</div>
+      </div>
+      <div class="era-center"><div class="era-dot"></div></div>
+      <div class="recover-card">
+        <div class="card-label">回復 ↻</div>
+        <div class="card-era-name">文字</div>
+        <div class="card-content">洞窟壁画・結び目・刻み目<br>「身体の外に情報を置く」原初的行為</div>
+      </div>
+    </div>
+
+    <div class="era-block">
+      <div class="decay-card">
+        <div class="card-label">衰退 ↓</div>
+        <div class="card-content">教会・修道院の知の独占<br>聖職者だけの読み書き</div>
+      </div>
+      <div class="era-center"><div class="era-dot"></div></div>
+      <div class="recover-card">
+        <div class="card-label">回復 ↻</div>
+        <div class="card-era-name">印刷術</div>
+        <div class="card-content">ソクラテス的個人の探究<br>「自分の頭で真理に向き合う」姿勢</div>
+      </div>
+    </div>
+
+    <div class="era-block">
+      <div class="decay-card">
+        <div class="card-label">衰退 ↓</div>
+        <div class="card-content">職人の全人的技能<br>ギルドの権威</div>
+      </div>
+      <div class="era-center"><div class="era-dot"></div></div>
+      <div class="recover-card">
+        <div class="card-label">回復 ↻</div>
+        <div class="card-era-name">工場・産業革命</div>
+        <div class="card-content">奴隷制的な単純反復労働<br>身体を分割された労働</div>
+      </div>
+    </div>
+
+    <div class="era-block">
+      <div class="decay-card">
+        <div class="card-label">衰退 ↓</div>
+        <div class="card-content">小規模工場主・個人資本家<br>天才的経営者が全てを仕切る</div>
+      </div>
+      <div class="era-center"><div class="era-dot"></div></div>
+      <div class="recover-card">
+        <div class="card-label">回復 ↻</div>
+        <div class="card-era-name">大企業・官僚組織</div>
+        <div class="card-content">中世の封建的忠誠と階層秩序<br>終身雇用＝領主と家臣の近代版</div>
+      </div>
+    </div>
+
+    <div class="era-block">
+      <div class="decay-card">
+        <div class="card-label">衰退 ↓</div>
+        <div class="card-content">大企業の組織人<br>忠誠と安定の官僚的労働者</div>
+      </div>
+      <div class="era-center"><div class="era-dot"></div></div>
+      <div class="recover-card">
+        <div class="card-label">回復 ↻</div>
+        <div class="card-era-name">コンピュータ・知識労働</div>
+        <div class="card-content">印刷革命の「自分で判断する個人」<br>専門知識に基づく自律的判断</div>
+      </div>
+    </div>
+
+    <div class="era-block">
+      <div class="decay-card">
+        <div class="card-label">衰退 ↓</div>
+        <div class="card-content">知識の専門家・門番<br>出版社・大学・放送局の独占</div>
+      </div>
+      <div class="era-center"><div class="era-dot"></div></div>
+      <div class="recover-card">
+        <div class="card-label">回復 ↻</div>
+        <div class="card-era-name">インターネット・SNS</div>
+        <div class="card-content">小さな集団の自律性<br>職人ギルト的ネットワークの復活</div>
+      </div>
+    </div>
+
+    <div class="era-block">
+      <div class="decay-card">
+        <div class="card-label">衰退 ↓</div>
+        <div class="card-content">情報の量と速度の競争<br>フォロワー数・PV数・いいね数</div>
+      </div>
+      <div class="era-center"><div class="era-dot"></div></div>
+      <div class="recover-card">
+        <div class="card-label">回復 ↻</div>
+        <div class="card-era-name">AI</div>
+        <div class="card-content">対話を通じて共に知を生成する<br>ソクラテス的対話の再来</div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ===== Summary Table ===== -->
+<div class="pattern-section">
+  <h2>螺旋構造の一覧</h2>
+  <div class="pattern-table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>時代</th>
+          <th class="col-decay">衰退させたもの（一つ前）</th>
+          <th class="col-recover">回復したもの（二つ前）</th>
+          <th>モード</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="era-name-cell">文字</td>
+          <td class="decay-cell">個人の記憶力への依存</td>
+          <td class="recover-cell">身体の外に痕跡を残す原初的行為</td>
+          <td class="mode-cell"><span class="mode-concentrate">集中</span></td>
+        </tr>
+        <tr>
+          <td class="era-name-cell">印刷術</td>
+          <td class="decay-cell">教会・修道院の知の独占</td>
+          <td class="recover-cell">ギリシャ的個人の探究精神</td>
+          <td class="mode-cell"><span class="mode-distribute">分散</span></td>
+        </tr>
+        <tr>
+          <td class="era-name-cell">工場・産業革命</td>
+          <td class="decay-cell">職人の全人的技能・ギルド</td>
+          <td class="recover-cell">奴隷制的な単純反復労働</td>
+          <td class="mode-cell"><span class="mode-concentrate">集中</span></td>
+        </tr>
+        <tr>
+          <td class="era-name-cell">大企業・官僚制</td>
+          <td class="decay-cell">小規模工場主・個人資本家</td>
+          <td class="recover-cell">封建的忠誠と階層秩序</td>
+          <td class="mode-cell"><span class="mode-concentrate">集中</span></td>
+        </tr>
+        <tr>
+          <td class="era-name-cell">コンピュータ</td>
+          <td class="decay-cell">大企業の組織人・官僚的労働</td>
+          <td class="recover-cell">自分で判断する個人の回帰</td>
+          <td class="mode-cell"><span class="mode-distribute">分散</span></td>
+        </tr>
+        <tr>
+          <td class="era-name-cell">インターネット</td>
+          <td class="decay-cell">知識の専門家・門番の独占</td>
+          <td class="recover-cell">小集団の自律性・ギルド的連帯</td>
+          <td class="mode-cell"><span class="mode-distribute">分散</span></td>
+        </tr>
+        <tr>
+          <td class="era-name-cell" style="color:#e8c860;">AI</td>
+          <td class="decay-cell">情報の量と速度の競争</td>
+          <td class="recover-cell">対話的な学び・ソクラテス的対話</td>
+          <td class="mode-cell"><span class="mode-distribute">分散</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ===== Oscillation ===== -->
+<div class="oscillation-section">
+  <h2>集中と分散の振り子</h2>
+  <div class="oscillation-chart">
+    <div class="osc-axis">
+      <div class="osc-axis-label top">分散<br>個人<br>対話</div>
+      <div class="osc-axis-label mid">─</div>
+      <div class="osc-axis-label bottom">集中<br>統合<br>権威</div>
+    </div>
+    <div class="osc-body">
+      <svg class="wave-svg" viewBox="0 0 1000 320" preserveAspectRatio="none">
+        <defs>
+          <linearGradient id="lineGrad" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#8b3a3a" stop-opacity="0.6"/>
+            <stop offset="50%" stop-color="#c9a84c" stop-opacity="0.8"/>
+            <stop offset="100%" stop-color="#3a5f8b" stop-opacity="0.6"/>
+          </linearGradient>
+        </defs>
+        <!-- Wave path: top=distributed(20%), bottom=concentrated(80%) -->
+        <path d="M 0,240 
+                 C 70,240 70,80 140,80 
+                 C 210,80 210,240 280,240 
+                 C 350,240 350,240 420,240
+                 C 490,240 490,80 560,80
+                 C 630,80 630,80 700,80
+                 C 770,80 770,60 860,50" 
+              fill="none" stroke="url(#lineGrad)" stroke-width="2.5" 
+              stroke-dasharray="8 4" opacity="0.7"/>
+        <!-- Filled area hint -->
+        <path d="M 0,240 
+                 C 70,240 70,80 140,80 
+                 C 210,80 210,240 280,240 
+                 C 350,240 350,240 420,240
+                 C 490,240 490,80 560,80
+                 C 630,80 630,80 700,80
+                 C 770,80 770,60 860,50
+                 L 860,160 L 0,160 Z" 
+              fill="url(#lineGrad)" opacity="0.03"/>
+      </svg>
+      <!-- Points -->
+      <div class="osc-point" style="left:0%; top:75%;">
+        <div class="osc-point-dot concentrate"></div>
+        <div class="osc-point-label">文字</div>
+      </div>
+      <div class="osc-point" style="left:16.6%; top:25%;">
+        <div class="osc-point-dot distribute"></div>
+        <div class="osc-point-label">印刷術</div>
+      </div>
+      <div class="osc-point" style="left:33.2%; top:75%;">
+        <div class="osc-point-dot concentrate"></div>
+        <div class="osc-point-label">工場</div>
+      </div>
+      <div class="osc-point" style="left:49.8%; top:75%;">
+        <div class="osc-point-dot concentrate"></div>
+        <div class="osc-point-label">大企業</div>
+      </div>
+      <div class="osc-point" style="left:66.4%; top:25%;">
+        <div class="osc-point-dot distribute"></div>
+        <div class="osc-point-label">PC・知識</div>
+      </div>
+      <div class="osc-point" style="left:83%; top:25%;">
+        <div class="osc-point-dot distribute"></div>
+        <div class="osc-point-label">ネット</div>
+      </div>
+      <div class="osc-point" style="left:96%; top:15%;">
+        <div class="osc-point-dot distribute" style="background:#c9a84c; box-shadow:0 0 12px rgba(201,168,76,0.6);"></div>
+        <div class="osc-point-label" style="color:var(--accent-gold); font-weight:700;">AI</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== Insight ===== -->
+<div style="max-width:700px; margin:0 auto; padding:0 20px;">
+  <div class="insight-section">
+    <p>技術は人間の能力の一部を<strong>切り出して強化</strong>する。強化された部分は巨大な力を持つが、切り出されたことで全体のバランスが崩れる。</p>
+    <p>前の時代にバランスを保っていた<strong>統合者が衰退</strong>する。しかし人間は統合を必要とするので、<strong>二つ前の時代</strong>の統合の形式が螺旋的に回復される。</p>
+    <p>そして強化が行きすぎると、手段が自己目的化して<strong>反転</strong>が起きる。</p>
+    <p>歴史は直線ではなく<strong>螺旋</strong>である。同じものが、毎回一段上の次元で回帰する。</p>
+  </div>
+</div>
+
+<div style="height:80px;"></div>
+
+</body>
+</html>
